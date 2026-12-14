@@ -25,13 +25,14 @@
 
     import {useToast} from "../../utils/toast"
     import {useFlowStore} from "../../stores/flow"
-    import {isReportedCentrally, type KestraHttpError} from "../../utils/kestraHttp"
+    import {useUnsavedChangesStore} from "../../stores/unsavedChanges"
     const route = useRoute()
     const router = useRouter()
     const toast = useToast()
     const {t} = useI18n()
 
     const flowStore = useFlowStore()
+    const unsavedChangeStore = useUnsavedChangesStore()
     const flow = computed(() => flowStore.flow)
     const storeRevisions = computed(() => flowStore.revisions)
 
@@ -101,6 +102,7 @@
         try {
             const saved = await flowStore.saveFlow({flow: revisionSource})
             flowStore.initYamlSource().catch(onRestoreError)
+            unsavedChangeStore.unsavedChange = false
             toast.saved(saved.id)
 
             const loaded = await flowStore.loadRevisions({namespace, id, store: false})
@@ -123,9 +125,7 @@
     }
 
     function onRestoreError(error: unknown) {
-        if (!isReportedCentrally(error as KestraHttpError)) {
-            toast.error(asProblem(error)?.detail ?? t("error"))
-        }
+        toast.requestError(error, asProblem(error)?.detail ?? t("error"))
     }
 
     async function loadRevisionContent(revision: number) {
@@ -154,8 +154,9 @@
     watch(() => [route.params.namespace, route.params.id], fetchRevisions)
 </script>
 
-<style scoped lang="scss">
+<style scoped>
     .flow-revisions {
         min-height: calc(100vh - 190px);
+        min-height: calc(100dvh - 190px);
     }
 </style>
